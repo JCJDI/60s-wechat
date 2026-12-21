@@ -1,0 +1,38 @@
+name: Update 60s latest.txt
+
+on:
+  schedule:
+    - cron: "5 23 * * *"
+    - cron: "35 0 * * *"
+    - cron: "35 1 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-60s
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch today's digest and write latest.txt
+        run: python3 scripts/update_60s.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.txt
+          if git diff --cached --quiet; then
+            echo "No change"
+          else
+            git commit -m "Update 60s digest $(TZ=Asia/Shanghai date +%F)"
+            git push
+          fi
+      - name: Purge jsDelivr cache
+        if: success()
+        run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/latest.txt" || true
